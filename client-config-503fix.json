@@ -1,4 +1,5 @@
 {
   "clientInfo": "<Mac15,7> <Mac OS X;27.0;26A5378j> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
-  "userAgent": "akd/1.0 CFNetwork/808.1.4"
+  "userAgent": "akd/1.0 CFNetwork/808.1.4",
+  "customSerialNumber": "C02000000000"
 }
