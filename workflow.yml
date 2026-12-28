@@ -1,0 +1,78 @@
+name: Build SideStore (-20970 fix, iOS 17.3)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Clone SideStore (with submodules)
+        run: |
+          git clone --recursive --depth 1 --branch develop https://github.com/SideStore/SideStore.git src
+          cd src
+          echo "HEAD: $(git rev-parse --short HEAD)"
+
+      - name: Patch SideSign to send app name on GSA auth
+        working-directory: src
+        run: |
+          python3 - <<'PY'
+          p = "Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift"
+          s = open(p, encoding="utf-8").read()
+          needle = '            "X-MMe-Client-Info": anisetteData.clientInfo,\n'
+          assert needle in s, "target header block not found"
+          if "X-Apple-Client-App-Name" not in s:
+              s = s.replace(
+                  needle,
+                  '            "X-Apple-Client-App-Name": "SideStore",\n'
+                  '            "X-Apple-I-Client-Bundle-Id": "com.SideStore.SideStore",\n'
+                  + needle,
+                  1,
+              )
+              open(p, "w", encoding="utf-8").write(s)
+              print("patched:", p)
+          else:
+              print("already patched")
+          assert "X-Apple-Client-App-Name" in open(p, encoding="utf-8").read()
+          PY
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Build and package IPA
+        working-directory: src
+        run: |
+          make build
+          make fakesign
+          make ipa
+          mv SideStore.ipa ../SideStore-20970fix.ipa
+
+      - name: Verify IPA
+        run: |
+          python3 - <<'PY'
+          import zipfile, plistlib
+          p = "SideStore-20970fix.ipa"
+          z = zipfile.ZipFile(p)
+          assert z.testzip() is None
+          plists = [n for n in z.namelist() if n.endswith(".app/Info.plist")]
+          print("apps:", plists)
+          for a in plists:
+              d = plistlib.loads(z.read(a))
+              print("bundle:", d.get("CFBundleIdentifier"),
+                    "version:", d.get("CFBundleShortVersionString"),
+                    "minOS:", d.get("MinimumOSVersion"))
+          binname = plists[0].replace("Info.plist", "SideStore")
+          data = z.read(binname)
+          for k in [b"X-Apple-Client-App-Name", b"X-Apple-I-Client-Bundle-Id"]:
+              print(k.decode(), "present:", k in data)
+          PY
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-20970fix
+          path: SideStore-20970fix.ipa
+          if-no-files-found: error
