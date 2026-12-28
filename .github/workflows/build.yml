@@ -46,6 +46,11 @@ jobs:
           sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid
           ldid -h >/dev/null && echo "ldid ready"
 
+      - name: Select Xcode 26.3
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "26.3"
+
       - name: Build and package IPA
         working-directory: src
         run: |
