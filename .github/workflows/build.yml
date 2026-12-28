@@ -39,6 +39,35 @@ jobs:
           assert "X-Apple-Client-App-Name" in open(p, encoding="utf-8").read()
           PY
 
+      - name: Patch client info to fix GSA HTTP 503
+        working-directory: src
+        run: |
+          python3 - <<'PY'
+          p1 = "Dependencies/SideSign/Sources/Anisette/AnisetteDataManager.swift"
+          s1 = open(p1, encoding="utf-8").read()
+          n1 = "            clientInfo: dictionary[Constants.Anisette.Headers.clientInfo]!,\n"
+          assert s1.count(n1) == 1, "SideSign clientInfo anchor not unique"
+          s1 = s1.replace(
+              n1,
+              '            clientInfo: dictionary[Constants.Anisette.Headers.clientInfo]!.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;"),\n',
+              1,
+          )
+          open(p1, "w", encoding="utf-8").write(s1)
+          print("patched:", p1)
+
+          p2 = "SideStore/Core/Anisette/AnisetteConfigManager.swift"
+          s2 = open(p2, encoding="utf-8").read()
+          n2 = "        return AnisetteConfig(\n            clientInfo: resolvedClientInfo,\n"
+          assert s2.count(n2) == 1, "SideStore clientInfo anchor not unique"
+          s2 = s2.replace(
+              n2,
+              '        return AnisetteConfig(\n            clientInfo: resolvedClientInfo.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;"),\n',
+              1,
+          )
+          open(p2, "w", encoding="utf-8").write(s2)
+          print("patched:", p2)
+          PY
+
       - name: Install ldid (prebuilt binary)
         run: |
           curl -fsSL -o /tmp/ldid "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64"
